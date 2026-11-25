@@ -807,6 +807,7 @@ def aero_forces_moments(
         cn_sum = 0.0
         cn_cp_sum = 0.0
         cna_sum = 0.0   # Σ C_Nα_i (total CN_alpha)
+        cna_cp_sum = 0.0  # Σ C_Nα_i · CP_i (zero-AoA CP limit)
         damp_sum = 0.0  # Σ C_Nα_i · arm_i²
 
         # Force direction from bulk crossflow
@@ -840,6 +841,7 @@ def aero_forces_moments(
             # Damping coefficient: C_Nα_i · arm_i²
             cna_i = _interp2(mach_g, re_g, cn_alpha_comp[i], M, Re)
             cna_sum += cna_i
+            cna_cp_sum += cna_i * cp_i
             damp_sum += cna_i * arm_i * arm_i
 
             # Accumulate for whole-vehicle CP (§6.3 item 3)
@@ -853,8 +855,12 @@ def aero_forces_moments(
 
         if cn_sum > 1.0e-9:
             cp_whole = cn_cp_sum / cn_sum
+        elif abs(cna_sum) > 1.0e-9:
+            # Zero AoA: Σ C_N·CP / Σ C_N is 0/0; use its small-angle limit
+            # Σ C_Nα·CP / Σ C_Nα (C_N_i ≈ C_Nα_i·α as α → 0).
+            cp_whole = cna_cp_sum / cna_sum
         else:
-            cp_whole = cg  # undefined at zero AoA; return CG (zero margin)
+            cp_whole = cg  # no CN_alpha data either; return CG (zero margin)
 
         return F_x, F_y, F_z, tau_pitch, tau_yaw, cp_whole, cna_sum, damp_sum
 

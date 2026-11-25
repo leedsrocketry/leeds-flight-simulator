@@ -494,8 +494,10 @@ def test_cp_whole_at_nonzero_aoa(tmp_path):
     assert cp_whole == pytest.approx(0.875, rel=1e-3)
 
 
-def test_cp_whole_fallback_to_cg_at_zero_aoa(tmp_path):
-    """At zero AoA (no rotation), cp_whole falls back to CG."""
+def test_cp_whole_at_zero_aoa_uses_cn_alpha_limit(tmp_path):
+    """At zero AoA Σ(CN_i·CP_i)/Σ(CN_i) is 0/0; cp_whole takes its
+    small-angle limit Σ(CNα_i·CP_i)/Σ(CNα_i) = (1.5·0.5 + 0.5·2.0)/2.0
+    = 0.875 m — matching the non-zero-AoA value, not the CG."""
     m = _damp_model(tmp_path)
     _, _, _, _, _, cp_whole, _, _ = aero_forces_moments(
         m.mach_grid, m.re_grid, m.alpha_grid,
@@ -508,4 +510,4 @@ def test_cp_whole_fallback_to_cg_at_zero_aoa(tmp_path):
         0.0, 0.0,
         _DAMP_CG,
     )
-    assert cp_whole == pytest.approx(_DAMP_CG, abs=1e-6)
+    assert cp_whole == pytest.approx(0.875, rel=1e-3)
