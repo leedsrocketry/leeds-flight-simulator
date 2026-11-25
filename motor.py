@@ -238,7 +238,7 @@ def build_propellant_model(
         times   = np.concatenate(([0.0], times))
         thrusts = np.concatenate(([0.0], thrusts))
 
-    total_impulse = float(np.trapz(thrusts, times))
+    total_impulse = float(np.trapezoid(thrusts, times))
     if total_impulse <= 0:
         raise ValueError("Total impulse must be > 0")
 

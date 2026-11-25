@@ -290,7 +290,7 @@ def test_rail_no_drag_no_gravity():
     burn_time = 5.0    # s (longer than rail time)
 
     times, thrusts = _constant_thrust_motor(F, burn_time)
-    total_impulse = float(np.trapz(thrusts, times))
+    total_impulse = float(np.trapezoid(thrusts, times))
     mach_g, re_g, alpha_g, ca_tbl_off, ca_tbl_on = _dummy_rail_aero()
 
     # Horizontal rail (0° inclination) pointing north (0° azimuth)
@@ -345,7 +345,7 @@ def test_rail_vertical_with_gravity():
     g = 9.80665
 
     times, thrusts = _constant_thrust_motor(F, burn_time)
-    total_impulse = float(np.trapz(thrusts, times))
+    total_impulse = float(np.trapezoid(thrusts, times))
     mach_g, re_g, alpha_g, ca_tbl_off, ca_tbl_on = _dummy_rail_aero()
 
     V_exit, t_exit, rN, rE, rD, _, _, _, _ = simulate_rail(
@@ -397,7 +397,7 @@ def test_rail_exit_position_direction(az_deg, inc_deg):
     burn_time = 5.0
 
     times, thrusts = _constant_thrust_motor(F, burn_time)
-    total_impulse = float(np.trapz(thrusts, times))
+    total_impulse = float(np.trapezoid(thrusts, times))
     mach_g, re_g, alpha_g, ca_tbl_off, ca_tbl_on = _dummy_rail_aero()
 
     az = math.radians(az_deg)
@@ -436,7 +436,7 @@ def test_rail_impulse_factor():
     burn_time = 5.0
 
     times, thrusts = _constant_thrust_motor(F, burn_time)
-    total_impulse = float(np.trapz(thrusts, times))
+    total_impulse = float(np.trapezoid(thrusts, times))
     mach_g, re_g, alpha_g, ca_tbl_off, ca_tbl_on = _dummy_rail_aero()
 
     common = dict(
