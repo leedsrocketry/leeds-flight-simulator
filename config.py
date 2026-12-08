@@ -469,6 +469,66 @@ def load_simulation_config(path: Path | str) -> SimulationConfig:
     )
 
 
+@dataclass(frozen=True)
+class BallastItem:
+    """A ballast mass added on top of the user-specified wet properties.
+
+    Modelled as a solid cylinder on the vehicle axis. With the default zero
+    length and diameter it is a point mass.
+    """
+    mass: float       # kg
+    position: float   # m from nosecone tip — ballast CG
+    length: float     # m — axial length of the cylinder
+    diameter: float   # m — cylinder diameter
+
+
+def _parse_ballast(raw: object) -> list[BallastItem]:
+    """Parse the optional ``mass.ballast`` list."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError("mass.ballast must be a list of {mass_kg, position_mm, ...} entries")
+    items = []
+    for i, entry in enumerate(raw):
+        if not isinstance(entry, dict) or "mass_kg" not in entry or "position_mm" not in entry:
+            raise ValueError(f"mass.ballast[{i}] needs mass_kg and position_mm")
+        item = BallastItem(
+            mass=float(entry["mass_kg"]),
+            position=float(entry["position_mm"]) / 1000,
+            length=float(entry.get("length_mm", 0.0)) / 1000,
+            diameter=float(entry.get("diameter_mm", 0.0)) / 1000,
+        )
+        if item.mass < 0.0 or item.length < 0.0 or item.diameter < 0.0:
+            raise ValueError(f"mass.ballast[{i}] values must be non-negative")
+        items.append(item)
+    return items
+
+
+def _add_ballast(
+    items: list[BallastItem],
+    wet_mass: float,
+    wet_cg: float,
+    wet_inertia_roll: float,
+    wet_inertia_lateral: float,
+) -> tuple[float, float, float, float]:
+    """Fold ballast into the wet mass, CG and inertias.
+
+    Lateral inertia is moved to the new CG with the parallel-axis theorem;
+    each item adds its own solid-cylinder inertia. Ballast is permanent, so
+    it ends up in the dry properties as well.
+    """
+    m_new = wet_mass + sum(b.mass for b in items)
+    cg_new = (wet_mass * wet_cg + sum(b.mass * b.position for b in items)) / m_new
+
+    I_lat = wet_inertia_lateral + wet_mass * (wet_cg - cg_new) ** 2
+    I_roll = wet_inertia_roll
+    for b in items:
+        r2 = (b.diameter / 2) ** 2
+        I_roll += 0.5 * b.mass * r2
+        I_lat += b.mass * (3 * r2 + b.length ** 2) / 12 + b.mass * (b.position - cg_new) ** 2
+    return m_new, cg_new, I_roll, I_lat
+
+
 def _derive_dry_properties(
     propellant: PropellantModel,
     wet_mass: float,
@@ -597,6 +657,17 @@ def load_vehicle(path: Path | str) -> tuple[Vehicle, PropellantModel]:
     wet_cg_val = float(mass["wet_cg_mm"]) / 1000
     wet_inertia_lateral_val = float(mass["wet_inertia_lateral_kg_m2"])
     wet_inertia_roll_val = float(mass["wet_inertia_roll_kg_m2"])
+
+    ballast = _parse_ballast(mass.get("ballast"))
+    if ballast:
+        (wet_mass_val, wet_cg_val,
+         wet_inertia_roll_val, wet_inertia_lateral_val) = _add_ballast(
+            ballast,
+            wet_mass_val,
+            wet_cg_val,
+            wet_inertia_roll_val,
+            wet_inertia_lateral_val,
+        )
 
     m_dry, cg_dry, I_roll_dry, I_lateral_dry = _derive_dry_properties(
         propellant,

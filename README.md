@@ -256,6 +256,32 @@ Two optional fields in the `mass` section refine the propellant inertia model:
 
 A warning is emitted when either field is omitted, since the default assumptions (solid cylinder, full motor diameter) underestimate propellant roll inertia for hollow-grain motors.
 
+#### Ballast
+
+An optional `ballast` list in the `mass` section adds fixed masses on top of the wet values above, for example to trim the stability margin of a test flight without re-deriving the vehicle's mass properties by hand:
+
+```yaml
+mass:
+  wet_mass_kg: 11.40
+  wet_cg_mm: 1557.0
+  wet_inertia_lateral_kg_m2: 4.1
+  wet_inertia_roll_kg_m2: 0.030
+  ballast:
+    - mass_kg: 2.3
+      position_mm: 2200.0   # ballast CG from the nosecone tip
+      length_mm: 45.0       # optional, default 0 (point mass)
+      diameter_mm: 90.0     # optional, default 0
+```
+
+| Field | Default | Effect |
+|-------|---------|--------|
+| `mass_kg` | required | Ballast mass [kg] |
+| `position_mm` | required | Ballast CG measured from the nosecone tip [mm] |
+| `length_mm` | 0 | Axial length of the solid cylinder [mm] |
+| `diameter_mm` | 0 | Diameter of the solid cylinder [mm] |
+
+Each item is a solid cylinder on the vehicle axis. LFS adds the ballast mass to `wet_mass_kg` and moves the CG to the mass-weighted mean. It moves the lateral inertia to the new CG with the parallel-axis theorem and adds each item's own inertia (`½ m r²` roll, `m (3r² + L²) / 12` lateral). Ballast is permanent, so it is part of the dry mass too. The `wet_*` values stay those of the vehicle without ballast. pyrasaero does not read `ballast`, so the RASAero trajectory used by `verify` will not include it.
+
 #### Motor inertia model
 
 Propellant is modelled as an annular cylinder with outer radius `r_o` and initial inner radius `r_i`:

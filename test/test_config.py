@@ -368,6 +368,67 @@ def test_vehicle_mass(tmp_path):
     assert v.cg_dry > 0.0
 
 
+def _with_ballast(block: str) -> str:
+    return _VEHICLE_YAML.replace(
+        "      propellant_outer_diameter_mm: 50.0\n",
+        "      propellant_outer_diameter_mm: 50.0\n" + block,
+    )
+
+
+def test_ballast_empty_leaves_mass_unchanged(tmp_path):
+    v, _ = load_vehicle(_write(tmp_path, "v.yaml", _with_ballast("      ballast: []\n")))
+    assert v.wet_mass == pytest.approx(26.5)
+    assert v.wet_cg == pytest.approx(1.15)
+    assert v.wet_inertia_lateral == pytest.approx(5.2)
+
+
+def test_ballast_point_mass(tmp_path):
+    base, _ = load_vehicle(_write(tmp_path, "a.yaml", _VEHICLE_YAML))
+    block = "      ballast:\n        - mass_kg: 2.0\n          position_mm: 1500.0\n"
+    v, _ = load_vehicle(_write(tmp_path, "b.yaml", _with_ballast(block)))
+    cg = (26.5 * 1.15 + 2.0 * 1.5) / 28.5
+    i_lat = 5.2 + 26.5 * (1.15 - cg) ** 2 + 2.0 * (1.5 - cg) ** 2
+    assert v.wet_mass == pytest.approx(28.5)
+    assert v.wet_cg == pytest.approx(cg)
+    assert v.wet_inertia_lateral == pytest.approx(i_lat)
+    assert v.wet_inertia_roll == pytest.approx(0.012)
+    # Ballast is permanent: it is dry mass, not propellant.
+    assert v.m_dry == pytest.approx(base.m_dry + 2.0)
+
+
+def test_ballast_cylinder_inertia(tmp_path):
+    block = (
+        "      ballast:\n"
+        "        - mass_kg: 1.0\n          position_mm: 1150.0\n"
+        "          length_mm: 100.0\n          diameter_mm: 80.0\n"
+    )
+    v, _ = load_vehicle(_write(tmp_path, "v.yaml", _with_ballast(block)))
+    assert v.wet_cg == pytest.approx(1.15)
+    assert v.wet_inertia_roll == pytest.approx(0.012 + 0.5 * 1.0 * 0.04 ** 2)
+    assert v.wet_inertia_lateral == pytest.approx(5.2 + (3 * 0.04 ** 2 + 0.1 ** 2) / 12)
+
+
+def test_ballast_multiple_items(tmp_path):
+    block = (
+        "      ballast:\n"
+        "        - {mass_kg: 1.0, position_mm: 500.0}\n"
+        "        - {mass_kg: 1.0, position_mm: 1800.0}\n"
+    )
+    v, _ = load_vehicle(_write(tmp_path, "v.yaml", _with_ballast(block)))
+    assert v.wet_mass == pytest.approx(28.5)
+    assert v.wet_cg == pytest.approx((26.5 * 1.15 + 0.5 + 1.8) / 28.5)
+
+
+@pytest.mark.parametrize("block", [
+    "      ballast: {mass_kg: 1.0, position_mm: 500.0}\n",
+    "      ballast:\n        - {mass_kg: 1.0}\n",
+    "      ballast:\n        - {mass_kg: -1.0, position_mm: 500.0}\n",
+])
+def test_ballast_invalid(tmp_path, block):
+    with pytest.raises(ValueError, match="ballast"):
+        load_vehicle(_write(tmp_path, "v.yaml", _with_ballast(block)))
+
+
 def test_vehicle_inertia(tmp_path):
     v, _ = load_vehicle(_write(tmp_path, "v.yaml", _VEHICLE_YAML))
     assert v.wet_inertia_roll == pytest.approx(0.012)
