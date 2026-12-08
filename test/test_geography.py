@@ -39,9 +39,6 @@ from geography import (
 # ---------------------------------------------------------------------------
 # Paths to example data (directory from conftest.py)
 # ---------------------------------------------------------------------------
-from conftest import EXAMPLE_SIM_DIR
-D802_PATH = EXAMPLE_SIM_DIR / "d802.geojson"
-COASTLINE_PATH = EXAMPLE_SIM_DIR / "coastline.geojson"
 
 # Launch site from cape-wrath.yaml
 LAUNCH_LAT = 58.6104700
@@ -87,30 +84,30 @@ def _simple_square_geojson(tmp_path: Path, half_deg: float = 0.1) -> Path:
 # ===========================================================================
 
 class TestGeoJSONLoading:
-    def test_load_d802(self):
+    def test_load_d802(self, d802_path):
         """D802 danger area loads as a valid polygon with many vertices."""
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         assert poly.is_valid
         assert len(poly.exterior.coords) > 10
 
-    def test_launch_site_near_origin(self):
+    def test_launch_site_near_origin(self, d802_path):
         """Launch site projects to approximately (0, 0) in NED."""
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         centroid = poly.centroid
         # Launch site should be inside the danger area, and the centroid
         # should be within a reasonable distance of the origin.
         assert abs(centroid.x) < 20_000  # east, metres
         assert abs(centroid.y) < 20_000  # north, metres
 
-    def test_launch_site_inside_d802(self):
+    def test_launch_site_inside_d802(self, d802_path):
         """The launch site (origin) should be inside D802."""
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         from shapely.geometry import Point
         assert poly.contains(Point(0.0, 0.0))
 
-    def test_load_coastline(self):
+    def test_load_coastline(self, coastline_path):
         """Coastline GeoJSON loads as a valid polygon."""
-        poly = load_polygon_ned(COASTLINE_PATH, LAUNCH_LAT, LAUNCH_LON)
+        poly = load_polygon_ned(coastline_path, LAUNCH_LAT, LAUNCH_LON)
         assert poly.is_valid
         assert len(poly.exterior.coords) > 10
 
@@ -141,24 +138,24 @@ class TestGeoJSONLoading:
 # ===========================================================================
 
 class TestBuffering:
-    def test_zero_buffer_unchanged(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def test_zero_buffer_unchanged(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         buffered = buffer_danger_area(poly, 0.0)
         assert buffered.equals(poly)
 
-    def test_buffer_reduces_area(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def test_buffer_reduces_area(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         buffered = buffer_danger_area(poly, 1000.0)
         assert buffered.area < poly.area
 
-    def test_buffer_still_valid_polygon(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def test_buffer_still_valid_polygon(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         buffered = buffer_danger_area(poly, 1000.0)
         assert isinstance(buffered, Polygon)
         assert buffered.is_valid
 
-    def test_simplify_reduces_vertices(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def test_simplify_reduces_vertices(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         buffered = buffer_danger_area(poly, 1000.0)
         # Raw buffer typically adds many vertices; simplify should reduce them.
         raw_buffered = poly.buffer(-1000.0)
@@ -166,9 +163,9 @@ class TestBuffering:
             raw_buffered = max(raw_buffered.geoms, key=lambda g: g.area)
         assert len(buffered.exterior.coords) <= len(raw_buffered.exterior.coords)
 
-    def test_excessive_buffer_raises(self):
+    def test_excessive_buffer_raises(self, d802_path):
         """A buffer larger than the polygon should raise ValueError."""
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         with pytest.raises(ValueError, match="collapsed"):
             buffer_danger_area(poly, 1_000_000.0)
 
@@ -193,13 +190,13 @@ class TestBuffering:
 
 class TestPointInPolygon:
     @pytest.fixture()
-    def d802_arrays(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def d802_arrays(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         return polygon_to_arrays(poly)
 
     @pytest.fixture()
-    def buffered_arrays(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def buffered_arrays(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         buffered = buffer_danger_area(poly, 1000.0)
         return polygon_to_arrays(buffered)
 
@@ -225,8 +222,8 @@ class TestPointInPolygon:
 
 class TestAllPointsInPolygon:
     @pytest.fixture()
-    def buffered_arrays(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def buffered_arrays(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         buffered = buffer_danger_area(poly, 1000.0)
         return polygon_to_arrays(buffered)
 
@@ -258,8 +255,8 @@ class TestAllPointsInPolygon:
 
 class TestCoastlineCheck:
     @pytest.fixture()
-    def coastline_prepared(self):
-        poly = load_polygon_ned(COASTLINE_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def coastline_prepared(self, coastline_path):
+        poly = load_polygon_ned(coastline_path, LAUNCH_LAT, LAUNCH_LON)
         return prepare_zone(poly)
 
     def test_sea_mode_offshore(self, coastline_prepared):
@@ -320,8 +317,8 @@ class TestMonitorCoverage:
 # ===========================================================================
 
 class TestPolygonToArrays:
-    def test_dtype_and_shape(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def test_dtype_and_shape(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         east, north = polygon_to_arrays(poly)
         assert east.dtype == np.float64
         assert north.dtype == np.float64
@@ -329,14 +326,14 @@ class TestPolygonToArrays:
         assert north.ndim == 1
         assert east.shape == north.shape
 
-    def test_vertex_count_matches(self):
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+    def test_vertex_count_matches(self, d802_path):
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         east, north = polygon_to_arrays(poly)
         assert east.shape[0] == len(poly.exterior.coords)
 
-    def test_closed_ring(self):
+    def test_closed_ring(self, d802_path):
         """First and last vertices should be identical (closed ring)."""
-        poly = load_polygon_ned(D802_PATH, LAUNCH_LAT, LAUNCH_LON)
+        poly = load_polygon_ned(d802_path, LAUNCH_LAT, LAUNCH_LON)
         east, north = polygon_to_arrays(poly)
         assert east[0] == east[-1]
         assert north[0] == north[-1]

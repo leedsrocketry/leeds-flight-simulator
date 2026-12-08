@@ -46,8 +46,6 @@ from geography import (
 # ---------------------------------------------------------------------------
 # Paths (directory from conftest.py)
 # ---------------------------------------------------------------------------
-from conftest import EXAMPLE_SIM_DIR
-SIM_YAML = EXAMPLE_SIM_DIR / "config.yaml"
 
 # Launch site
 LAUNCH_LAT = 58.6104700
@@ -59,8 +57,8 @@ LAUNCH_LON = -4.9434804
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
-def sim_cfg():
-    return load_simulation_config(SIM_YAML)
+def sim_cfg(sim_yaml_path):
+    return load_simulation_config(sim_yaml_path)
 
 
 @pytest.fixture(scope="module")

@@ -30,10 +30,6 @@ if str(PROJECT_ROOT) not in sys.path:
 # --sim-data CLI option
 # ---------------------------------------------------------------------------
 
-# Module-level default for tests that import EXAMPLE_SIM_DIR directly.
-# Fixtures use the configurable --sim-data / pytest.ini value instead.
-EXAMPLE_SIM_DIR = PROJECT_ROOT.parent / "simulations" / "cases" / "g2b2-cape-wrath"
-
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addini("sim_data", "Path to simulation data directory (relative to project root)")
