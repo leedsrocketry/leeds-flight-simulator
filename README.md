@@ -461,7 +461,7 @@ Replay displays figures interactively by default. Pass `-q` to save them to disk
 1. **3D Isometric** — trajectory in NED space with the map overlaid on the ground plane, matching the dispersion plot style. Coloured by descent scenario; pink if terminated early due to a stability or AoA violation.
 2. **Plan View** — same as above, viewed from directly above.
 3. **Altitude vs. Time** — full flight from rail exit to landing.
-4. **Angle of Attack vs. Time** — body-frame AoA during ascent. Should remain below 5–10° for a well-damped vehicle; spikes indicate dynamic instability or strong wind shear.
+4. **Angle of Attack vs. Time** — air-relative (wind-corrected) body-frame AoA during ascent, the same quantity the AoA acceptance check uses. Should remain below 5–10° for a well-damped vehicle; spikes indicate dynamic instability or strong wind shear.
 5. **Roll Rate vs. Time** — roll rate magnitude during ascent. When per-component aero tables are loaded, a dashed red line shows the maximum permissible roll rate — defined as one third of the damped pitch natural frequency (ω_d / 3). Roll rates above this line risk pitch-roll coupling instability.
 
 The 3D isometric view shows the full trajectory from rail exit through descent, with the danger area and coastline projected onto the ground plane:
@@ -476,7 +476,7 @@ The altitude-time plot shows the complete flight profile, highlighting the trans
 
 ![Altitude replay](doc/replay_altitude.png)
 
-The angle-of-attack plot shows the body-frame AoA during 6DoF ascent, with each sample coloured by scenario:
+The angle-of-attack plot shows the air-relative body-frame AoA during 6DoF ascent, with each sample coloured by scenario:
 
 ![AoA replay](doc/replay_aoa.png)
 

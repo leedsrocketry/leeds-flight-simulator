@@ -772,3 +772,37 @@ def test_descent_wind_displacement():
 
     # Vehicle drifts at exactly wind speed — should match closely
     assert east_landing == pytest.approx(expected_east, rel=0.02)
+
+
+# ---------------------------------------------------------------------------
+# Trajectory profile: air-relative AoA / Mach (real-file test)
+# ---------------------------------------------------------------------------
+
+def test_profile_aoa_is_air_relative(sim_yaml_path):
+    """Profile AoA must use the wind-relative velocity, like the integrator.
+
+    With a strong crosswind the ground-relative angle grows towards apogee
+    while the true AoA stays small; the profile's peak free-flight AoA must
+    equal the integrator's own max_aoa_deg.
+    """
+    from config import load_simulation_config
+    from dynamics import SCENARIO_NOMINAL, run_trajectory
+    from montecarlo import build_sim_params, load_all_models
+
+    cfg = load_simulation_config(sim_yaml_path)
+    vehicle, propellant, aero_model, winds = load_all_models(cfg)
+    n_alt = len(winds.altitude_m)
+    params = build_sim_params(
+        cfg, vehicle, propellant, aero_model, winds,
+        wind_profile_index=0, azimuth_deg=0.0, inclination_deg=85.0,
+        impulse_factor=1.0, fin_cant_deg=0.0,
+        wind_east_override=np.full(n_alt, 8.0),
+        wind_north_override=np.zeros(n_alt),
+    )
+    summary, profile = run_trajectory(params, SCENARIO_NOMINAL, keep_profile=True)
+
+    free = profile.time > profile.rail_exit_time
+    aoa = profile.aoa_deg[free]
+    assert np.nanmax(aoa) == pytest.approx(summary.max_aoa_deg, abs=0.05)
+    # rail exit into an 8 m/s crosswind gives a clearly non-zero AoA
+    assert aoa[0] > 1.0

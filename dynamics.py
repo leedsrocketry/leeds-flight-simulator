@@ -381,8 +381,8 @@ class TrajectoryProfile:
     time: np.ndarray          # (K,) seconds from ignition
     position_ned: np.ndarray  # (K, 3) [N, E, D] metres
     altitude: np.ndarray      # (K,) metres AGL
-    mach: np.ndarray          # (K,)
-    aoa_deg: np.ndarray       # (K,) NaN during descent
+    mach: np.ndarray          # (K,) air-relative (wind included) during ascent
+    aoa_deg: np.ndarray       # (K,) air-relative; 0 on the rail, NaN during descent
     sm: np.ndarray            # (K,) calibres
     cp: np.ndarray            # (K,) whole-vehicle centre of pressure from nose tip [m]; NaN during descent
     thrust: np.ndarray        # (K,) Newtons, 0 after burnout
@@ -1717,9 +1717,16 @@ def _build_profile(
 
         _, _, rho, a, mu = isa_at_site(h, p.site_elevation, p.t_offset)
 
-        u = float(state_asc[i, 7])
-        v = float(state_asc[i, 8])
-        w = float(state_asc[i, 9])
+        # Air-relative body velocity, as in _sixdof_deriv: the state holds
+        # ground-relative u, v, w, so subtract the wind rotated into body axes.
+        C_nb = quat_to_dcm_nb(
+            float(state_asc[i, 3]), float(state_asc[i, 4]),
+            float(state_asc[i, 5]), float(state_asc[i, 6]),
+        )
+        vN_wind, vE_wind = interpolate_wind(p.wind_alt, p.wind_east, p.wind_north, h)
+        u = float(state_asc[i, 7]) - (C_nb[0, 0] * vN_wind + C_nb[1, 0] * vE_wind)
+        v = float(state_asc[i, 8]) - (C_nb[0, 1] * vN_wind + C_nb[1, 1] * vE_wind)
+        w = float(state_asc[i, 9]) - (C_nb[0, 2] * vN_wind + C_nb[1, 2] * vE_wind)
         V = math.sqrt(u * u + v * v + w * w)
 
         M = V / a if a > 0.0 else 0.0
